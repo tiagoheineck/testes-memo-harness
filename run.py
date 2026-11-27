@@ -87,11 +87,13 @@ def cmd_fitcheck(cfg, args):
             lm.start(int(cfg.servers["startup_timeout_s"]))
             row["ok"] = True
         except Exception as e:  # noqa: BLE001
-            row["error"] = str(e)[:300]
+            row["error"] = str(e)[-1500:]
         finally:
             lm.stop()
             sm.stop()
         print(("  OK   " if row["ok"] else "  FALHA") + f" {ex_name} ctx={budget} ({ex['checkpoint']})")
+        if not row["ok"]:
+            print("        " + row.get("error", "").replace("\n", "\n        "))
         report.append(row)
     out = cfg.logs_dir / "fitcheck.json"
     out.parent.mkdir(parents=True, exist_ok=True)

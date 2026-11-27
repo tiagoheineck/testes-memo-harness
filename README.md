@@ -69,7 +69,7 @@ docker compose run -d --name memo-principal memo bash scripts/run_all.sh A B ext
 
 **Onde ficam os arquivos no servidor:**
 - Modelos, dados, resultados e logs ficam em pastas montadas do servidor (`models/`, `data/`, `results/`, `logs/`), então sobrevivem à remoção do container.
-- A pasta `configs/` também é montada: dá para editar o YAML (por exemplo, trocar `precision`) sem reconstruir a imagem.
+- A pasta do projeto inteira é montada em `/workspace`: depois de um `git pull` ou de editar o YAML, não é preciso reconstruir a imagem. Reconstrua só quando o `Dockerfile` ou o `requirements-container.txt` mudarem.
 - O container roda como root, então os arquivos gerados ficam com dono root. Para devolvê-los ao seu usuário, rode `sudo chown -R $USER results logs data`.
 
 ### Driver NVIDIA

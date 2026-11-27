@@ -26,9 +26,6 @@ services:
               device_ids: ["${GPU_ID:-0}"]
               capabilities: [gpu]
     volumes:
+      - .:/workspace                                  # código, configs, data, results e logs do servidor: `git pull` basta
       - ${MODELS_HOST_DIR:-./models}:/models          # cerca de 70 GB de modelos
-      - ./data:/workspace/data
-      - ./results:/workspace/results
-      - ./logs:/workspace/logs
-      - ./configs:/workspace/configs                  # edite o YAML sem reconstruir a imagem
     working_dir: /workspace

@@ -34,7 +34,8 @@ class ManagedServer:
         t0 = time.time()
         while time.time() - t0 < timeout_s:
             if self.proc.poll() is not None:
-                raise RuntimeError(f"{self.name} terminou ao iniciar (código {self.proc.returncode}). Veja {self.log_path}")
+                raise RuntimeError(f"{self.name} terminou ao iniciar (código {self.proc.returncode}). "
+                                   f"Veja {self.log_path}\n{self.log_tail()}")
             try:
                 with urllib.request.urlopen(f"{self.base_url}/models", timeout=5) as r:
                     if r.status == 200:
@@ -45,6 +46,14 @@ class ManagedServer:
             time.sleep(5)
         self.stop()
         raise TimeoutError(f"{self.name} não respondeu em {timeout_s}s. Veja {self.log_path}")
+
+    def log_tail(self, n: int = 15) -> str:
+        try:
+            lines = self.log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            return ""
+        keep = [l for l in lines if any(k in l for k in ("Error", "error", "ValueError", "memory", "CUDA", "Exception"))]
+        return "\n".join((keep or lines)[-n:])
 
     def stop(self) -> None:
         if self.proc and self.proc.poll() is None:
