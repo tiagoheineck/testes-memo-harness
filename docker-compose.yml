@@ -9,6 +9,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       args:
+        VLLM_IMAGE: ${VLLM_IMAGE:-vllm/vllm-openai:v0.10.2}
         MEMO_COMMIT: ${MEMO_COMMIT:-HEAD}
         WITH_LLAMACPP: ${WITH_LLAMACPP:-1}
     image: memo-protocolo:latest

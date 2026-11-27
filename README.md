@@ -72,6 +72,15 @@ docker compose run -d --name memo-principal memo bash scripts/run_all.sh A B ext
 - A pasta `configs/` também é montada: dá para editar o YAML (por exemplo, trocar `precision`) sem reconstruir a imagem.
 - O container roda como root, então os arquivos gerados ficam com dono root. Para devolvê-los ao seu usuário, rode `sudo chown -R $USER results logs data`.
 
+### Driver NVIDIA
+
+Se o container falhar com `unsatisfied condition: cuda>=12.8, please update your driver`, o driver do servidor é anterior ao 570. Veja a versão com `nvidia-smi` (linha "Driver Version"). Há duas saídas:
+
+1. **Atualizar o driver para a série 570 ou mais nova (recomendado).** Mantém a mesma versão do vLLM usada pelos autores. No Ubuntu: `sudo ubuntu-drivers install` ou `sudo apt install nvidia-driver-570`, e depois reiniciar.
+2. **Usar uma imagem do vLLM com CUDA mais antiga.** Com driver entre 550 e 569, coloque `VLLM_IMAGE=vllm/vllm-openai:v0.8.5` no `.env` e rode `docker compose build --no-cache`. Essa versão não foi testada com este código, e a diferença de versão do vLLM em relação ao artigo deve ser registrada como desvio. Rode os testes e o piloto antes da Fase A.
+
+Ignorar a checagem com `NVIDIA_DISABLE_REQUIRE=1` não resolve numa RTX 3090: placas GeForce não têm o pacote de compatibilidade da CUDA, e o vLLM falharia ao usar a GPU.
+
 Se o servidor tiver mais de uma GPU, escolha a placa com `GPU_ID` no `.env`. Se a placa tiver mais de 24 GB, o `fitcheck` vai mostrar folga. Nesse caso dá para aumentar `lm_gpu_util` no YAML e até manter o 14B em 8 bits.
 
 ## Instalação alternativa (WSL2 no Windows)

@@ -1,6 +1,8 @@
-# Imagem do experimento: vLLM 0.10.2 (mesma versão do repositório oficial do MEMO) + código do projeto.
-# Requer no servidor: driver NVIDIA >= 570 (CUDA 12.8) e NVIDIA Container Toolkit.
-FROM vllm/vllm-openai:v0.10.2
+# Imagem do experimento: vLLM + repositório oficial do MEMO + código do projeto.
+# Padrão: vLLM 0.10.2, a mesma versão do repositório oficial, que usa CUDA 12.8 e exige driver NVIDIA >= 570.
+# Com driver mais antigo, troque VLLM_IMAGE no .env (ver README, seção "Driver NVIDIA").
+ARG VLLM_IMAGE=vllm/vllm-openai:v0.10.2
+FROM ${VLLM_IMAGE}
 
 ARG MEMO_COMMIT=HEAD
 ARG WITH_LLAMACPP=1
