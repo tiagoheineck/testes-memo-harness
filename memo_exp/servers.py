@@ -17,7 +17,8 @@ class ManagedServer:
                  env: dict | None = None):
         self.name, self.cmd, self.port, self.host = name, cmd, port, host
         self.log_path = log_path
-        self.env = {**os.environ, **(env or {})}
+        # reduz fragmentação quando dois servidores dividem a mesma GPU
+        self.env = {"PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True", **os.environ, **(env or {})}
         self.proc: subprocess.Popen | None = None
 
     @property
@@ -129,7 +130,7 @@ def memory_server(cfg: Config, bench: str, backend: str) -> ManagedServer:
         gguf = cfg.gguf_dir / f"{hf_id.replace('/', '__')}.gguf"
         return llamacpp_server(cfg, f"sm_{bench}_cpu", gguf, cfg.servers["sm_port"], int(m["max_model_len"]))
     return vllm_server(cfg, f"sm_{bench}", cfg.local_model_path(hf_id), cfg.servers["sm_port"], f"memory_{bench}",
-                       int(m["max_model_len"]), float(m["gpu_util"]), extra=["--dtype", "bfloat16"],
+                       int(m["max_model_len"]), float(m["gpu_util"]), extra=["--dtype", "bfloat16", "--enforce-eager"],
                        max_num_seqs=2 * int(cfg.raw["concurrency"]["sm_requests"]))
 
 

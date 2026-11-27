@@ -51,19 +51,19 @@ executives:
     params_b: 1.5
     int8: Qwen/Qwen2.5-1.5B-Instruct-GPTQ-Int8
     awq: Qwen/Qwen2.5-1.5B-Instruct-AWQ
-    lm_gpu_util: 0.55
+    lm_gpu_util: 0.45
     in_regression: true
   q3b:
     params_b: 3.0
     int8: Qwen/Qwen2.5-3B-Instruct-GPTQ-Int8
     awq: Qwen/Qwen2.5-3B-Instruct-AWQ
-    lm_gpu_util: 0.60
+    lm_gpu_util: 0.50
     in_regression: true
   q7b:
     params_b: 7.0
     int8: Qwen/Qwen2.5-7B-Instruct-GPTQ-Int8
     awq: Qwen/Qwen2.5-7B-Instruct-AWQ
-    lm_gpu_util: 0.70
+    lm_gpu_util: 0.60
     in_regression: true
   q14b:
     params_b: 14.0
@@ -86,7 +86,7 @@ executives:
 
 memory_server:
   backend: vllm                    # vllm (GPU, padrão) ou llamacpp (CPU)
-  gpu_util: 0.16                   # fração da VRAM para o MEMORY quando na GPU
+  gpu_util: 0.15                   # fração da VRAM para o MEMORY quando na GPU (roda sem CUDA graphs)
   max_model_len: 4096              # prompts do MEMORY são curtos
   llamacpp_binary: ~/llama.cpp/build/bin/llama-server
   llamacpp_threads: 12

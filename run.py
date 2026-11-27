@@ -86,6 +86,8 @@ def cmd_fitcheck(cfg, args):
                   " até que ele seja encerrado (veja `nvidia-smi`).")
     seen, report = set(), []
     for ex_name, budget, bench in combos:
+        if args.executive and ex_name not in args.executive:
+            continue
         if (ex_name, budget) in seen:
             continue
         seen.add((ex_name, budget))
@@ -98,12 +100,15 @@ def cmd_fitcheck(cfg, args):
             sm.start(int(cfg.servers["startup_timeout_s"]))
             lm.start(int(cfg.servers["startup_timeout_s"]))
             row["ok"] = True
+            row["gpu_after_start"] = srv.gpu_memory_report()
         except Exception as e:  # noqa: BLE001
             row["error"] = str(e)[-1500:]
         finally:
             lm.stop()
             sm.stop()
-        print(("  OK   " if row["ok"] else "  FALHA") + f" {ex_name} ctx={budget} ({ex['checkpoint']})")
+        used = (row.get("gpu_after_start") or [{}])[0].get("used_mib")
+        print(("  OK   " if row["ok"] else "  FALHA") + f" {ex_name} ctx={budget} ({ex['checkpoint']})"
+              + (f"  [{used} MiB em uso com os dois servidores]" if used else ""))
         if not row["ok"]:
             print("        " + row.get("error", "").replace("\n", "\n        "))
         report.append(row)
@@ -230,7 +235,7 @@ def main():
     p = sub.add_parser("run"); p.add_argument("--stage", required=True)
     p.add_argument("--executive", nargs="*"); p.add_argument("--bench", nargs="*"); p.add_argument("--variant", nargs="*")
     p.add_argument("--no-servers", action="store_true", help="usa servidores já iniciados manualmente")
-    p = sub.add_parser("fitcheck"); p.add_argument("--stage", nargs="*")
+    p = sub.add_parser("fitcheck"); p.add_argument("--stage", nargs="*"); p.add_argument("--executive", nargs="*")
     p = sub.add_parser("judge"); p.add_argument("--no-servers", action="store_true"); p.add_argument("--deepeval", action="store_true")
     p = sub.add_parser("analyze"); p.add_argument("--root", default="main")
     p = sub.add_parser("annotate"); p.add_argument("--per-config", type=int, default=10); p.add_argument("--root", default="main")
