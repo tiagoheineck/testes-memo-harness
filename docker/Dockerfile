@@ -13,7 +13,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     MEMO_REPO=/opt/MeMo \
     MODELS_DIR=/models \
     GGUF_DIR=/models/gguf \
-    LLAMACPP_BINARY=/opt/llama.cpp/build/bin/llama-server
+    LLAMACPP_BINARY=/opt/llama.cpp/build/bin/llama-server \
+    LLAMACPP_PYTHON=/opt/llama-venv/bin/python
 
 RUN apt-get update && apt-get install -y --no-install-recommends git cmake build-essential curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -40,14 +41,20 @@ RUN if [ "$WITH_LLAMACPP" = "1" ]; then \
       git clone --depth 1 https://github.com/ggml-org/llama.cpp /opt/llama.cpp \
       && cmake -S /opt/llama.cpp -B /opt/llama.cpp/build -DGGML_CUDA=OFF -DLLAMA_CURL=OFF \
       && cmake --build /opt/llama.cpp/build -j --target llama-server \
-      && pip install --no-cache-dir -r /opt/llama.cpp/requirements/requirements-convert_hf_to_gguf.txt; \
+      && pip install --no-cache-dir uv \
+      && uv venv /opt/llama-venv \
+      && uv pip install --python /opt/llama-venv/bin/python -r /opt/llama.cpp/requirements/requirements-convert_hf_to_gguf.txt; \
     fi
+# O conversor GGUF traz seu próprio PyTorch (CPU); fica num ambiente separado para não substituir o do vLLM.
 
 WORKDIR /workspace
 COPY requirements-container.txt /tmp/requirements-container.txt
 RUN pip install --no-cache-dir -r /tmp/requirements-container.txt
 
 COPY . /workspace
+
+# Falha a construção se alguma dependência tiver trocado o PyTorch do vLLM
+RUN python3 -c "import torch, torchvision, transformers, vllm; from transformers import ProcessorMixin; print('torch', torch.__version__, 'vllm', vllm.__version__)"
 
 # A imagem base inicia o servidor vLLM; aqui o ponto de entrada é um shell comum.
 ENTRYPOINT []

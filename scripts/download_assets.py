@@ -81,7 +81,8 @@ def main():
             hf_id = b["memory_model"]
             dst = cfg.gguf_dir / f"{hf_id.replace('/', '__')}.gguf"
             if not dst.exists():
-                subprocess.run([sys.executable, str(convert), str(cfg.local_model_path(hf_id)), "--outtype", "bf16",
+                py = os.environ.get("LLAMACPP_PYTHON", sys.executable)
+                subprocess.run([py, str(convert), str(cfg.local_model_path(hf_id)), "--outtype", "bf16",
                                 "--outfile", str(dst)], check=True)
                 print(f"  gguf: {dst.name}")
 
