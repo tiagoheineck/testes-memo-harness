@@ -44,7 +44,7 @@ benchmarks:
 #   awq  -> checkpoints oficiais AWQ (4 bits), alternativa se o 14B em 8 bits não couber
 # Rode `python run.py fitcheck` antes de tudo para saber o que cabe na RTX 3090.
 # ---------------------------------------------------------------------------
-precision: int8
+precision: awq                     # 14B em int8 não coube no fitcheck de 27/11/2026 (19,2 GB + MEMORY)
 
 executives:
   q1_5b:
@@ -69,8 +69,7 @@ executives:
     params_b: 14.0
     int8: Qwen/Qwen2.5-14B-Instruct-GPTQ-Int8
     awq: Qwen/Qwen2.5-14B-Instruct-AWQ
-    lm_gpu_util: 0.80              # em int8 provavelmente não cabe com o MEMORY na GPU; em AWQ sobra espaço
-    kv_cache_dtype: fp8            # confirmar no fitcheck
+    lm_gpu_util: 0.76              # AWQ: cerca de 10 GB de pesos + cache de 32k em fp16 (sem FP8, igual aos demais)
     in_regression: true
   q32b:
     params_b: 32.0
