@@ -26,6 +26,15 @@ RUN git clone https://github.com/arunv3rma/MeMo /opt/MeMo \
     && git -C /opt/MeMo checkout ${MEMO_COMMIT} \
     && git -C /opt/MeMo rev-parse HEAD > /opt/MeMo/COMMIT_USADO.txt
 
+# Os utilitários oficiais abrem arquivos em final_generated_data/ ao serem importados (usado pelo
+# comando official-check). Copiamos os que os autores publicaram em data_subsets/. O arquivo
+# musique_negative_2N não foi publicado e só serve à síntese de dados com 2x distratores, que este
+# estudo não faz; um JSON vazio satisfaz a importação sem afetar a avaliação.
+RUN mkdir -p /opt/MeMo/data_synthesis_pipeline/final_generated_data \
+    && cp /opt/MeMo/data_synthesis_pipeline/data_subsets/*.json /opt/MeMo/data_synthesis_pipeline/final_generated_data/ \
+    && [ -f /opt/MeMo/data_synthesis_pipeline/final_generated_data/musique_negative_2N_doc_ids_per_query.json ] \
+       || echo '{}' > /opt/MeMo/data_synthesis_pipeline/final_generated_data/musique_negative_2N_doc_ids_per_query.json
+
 # llama.cpp na CPU: só é usado pelo executivo de 32B, que não deixa VRAM para o MEMORY
 RUN if [ "$WITH_LLAMACPP" = "1" ]; then \
       git clone --depth 1 https://github.com/ggml-org/llama.cpp /opt/llama.cpp \
