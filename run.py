@@ -53,7 +53,14 @@ def cmd_plan(cfg, args):
             print("   ", s.key, "OK" if spec_complete(cfg, s) else "")
 
 
+def _warn_busy_gpu():
+    for g in srv.gpu_memory_report():
+        if g["used_mib"] > 1024:
+            print(f"ATENÇÃO: GPU {g['gpu']} já tem {g['used_mib']} MiB em uso por outro processo (veja `nvidia-smi`).")
+
+
 def cmd_run(cfg, args):
+    _warn_busy_gpu()
     from memo_exp.runner import run_plan
     specs = build_plan(cfg, args.stage)
     if args.executive:
@@ -72,6 +79,11 @@ def cmd_fitcheck(cfg, args):
     for st in stages:
         for s in build_plan(cfg, st):
             combos.append((s.executive, s.budget, s.benchmark))
+    for g in srv.gpu_memory_report():
+        print(f"GPU {g['gpu']}: {g['used_mib']} de {g['total_mib']} MiB em uso antes de começar")
+        if g["used_mib"] > 1024:
+            print("  ATENÇÃO: há outro processo usando a GPU. Os testes abaixo vão falhar por falta de memória"
+                  " até que ele seja encerrado (veja `nvidia-smi`).")
     seen, report = set(), []
     for ex_name, budget, bench in combos:
         if (ex_name, budget) in seen:

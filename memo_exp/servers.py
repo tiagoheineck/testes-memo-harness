@@ -75,13 +75,31 @@ class ManagedServer:
         self.stop()
 
 
+def gpu_memory_report() -> list[dict]:
+    """Uso atual da GPU por processo (nvidia-smi). Lista vazia se não disponível."""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=index,memory.used,memory.total", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=20).stdout
+    except Exception:  # noqa: BLE001
+        return []
+    rows = []
+    for line in out.strip().splitlines():
+        idx, used, total = [x.strip() for x in line.split(",")]
+        rows.append({"gpu": int(idx), "used_mib": int(used), "total_mib": int(total)})
+    return rows
+
+
 def vllm_server(cfg: Config, name: str, model_path: Path, port: int, served_name: str, max_model_len: int,
-                gpu_util: float, kv_cache_dtype: str | None = None, extra: list[str] | None = None) -> ManagedServer:
+                gpu_util: float, kv_cache_dtype: str | None = None, extra: list[str] | None = None,
+                max_num_seqs: int | None = None) -> ManagedServer:
     s = cfg.servers
     cmd = [sys.executable, "-m", "vllm.entrypoints.openai.api_server",
            "--host", s["host"], "--port", str(port), "--model", str(model_path),
            "--served-model-name", served_name, "--max-model-len", str(max_model_len),
            "--gpu-memory-utilization", str(gpu_util), "--seed", str(cfg.seed)]
+    if max_num_seqs:
+        # o padrão (256) reserva memória de aquecimento que não usamos: a concorrência aqui é bem menor
+        cmd += ["--max-num-seqs", str(max_num_seqs)]
     if kv_cache_dtype:
         cmd += ["--kv-cache-dtype", kv_cache_dtype]
     cmd += list(s.get("vllm_extra_args", [])) + list(extra or [])
@@ -101,7 +119,7 @@ def executive_server(cfg: Config, executive: str, budget: int) -> ManagedServer:
     ex = cfg.executive(executive)
     return vllm_server(cfg, f"lm_{executive}_ctx{budget}", cfg.local_model_path(ex["checkpoint"]),
                        cfg.servers["lm_port"], f"exec_{executive}", budget, ex["lm_gpu_util"],
-                       ex.get("kv_cache_dtype"))
+                       ex.get("kv_cache_dtype"), max_num_seqs=2 * int(cfg.raw["concurrency"]["questions"]))
 
 
 def memory_server(cfg: Config, bench: str, backend: str) -> ManagedServer:
@@ -111,10 +129,11 @@ def memory_server(cfg: Config, bench: str, backend: str) -> ManagedServer:
         gguf = cfg.gguf_dir / f"{hf_id.replace('/', '__')}.gguf"
         return llamacpp_server(cfg, f"sm_{bench}_cpu", gguf, cfg.servers["sm_port"], int(m["max_model_len"]))
     return vllm_server(cfg, f"sm_{bench}", cfg.local_model_path(hf_id), cfg.servers["sm_port"], f"memory_{bench}",
-                       int(m["max_model_len"]), float(m["gpu_util"]), extra=["--dtype", "bfloat16"])
+                       int(m["max_model_len"]), float(m["gpu_util"]), extra=["--dtype", "bfloat16"],
+                       max_num_seqs=2 * int(cfg.raw["concurrency"]["sm_requests"]))
 
 
 def judge_server(cfg: Config) -> ManagedServer:
     j = cfg.raw["judge"]
     return vllm_server(cfg, "judge", cfg.local_model_path(j["model"]), cfg.servers["judge_port"], "judge",
-                       int(j["max_model_len"]), float(j["gpu_util"]))
+                       int(j["max_model_len"]), float(j["gpu_util"]), max_num_seqs=2 * int(j["concurrency"]))
