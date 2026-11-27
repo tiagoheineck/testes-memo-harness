@@ -18,6 +18,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update && apt-get install -y --no-install-recommends git cmake build-essential curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+# A imagem do vLLM só traz "python3"; os comandos do projeto usam "python"
+RUN [ -x "$(command -v python)" ] || ln -s "$(command -v python3)" /usr/local/bin/python
+
 # Repositório oficial do MEMO (prompts, carregadores, scripts de avaliação)
 RUN git clone https://github.com/arunv3rma/MeMo /opt/MeMo \
     && git -C /opt/MeMo checkout ${MEMO_COMMIT} \
