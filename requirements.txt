@@ -1,0 +1,17 @@
+# Versões alinhadas com memo_requirements.txt do repositório oficial
+vllm==0.10.2
+torch==2.8.0
+transformers==4.56.2
+openai==2.28.0
+httpx==0.28.1
+huggingface_hub==0.36.2
+datasets==4.8.2
+deepeval==3.9.5
+python-dotenv==1.2.2
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+statsmodels==0.14.4
+matplotlib==3.9.2
+PyYAML==6.0.3
+pytest==8.3.3

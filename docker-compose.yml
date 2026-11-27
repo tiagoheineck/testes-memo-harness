@@ -1,0 +1,33 @@
+# Uso típico no servidor (na pasta codigo/):
+#   cp .env.example .env            # coloque seu HF_TOKEN
+#   docker compose build
+#   docker compose run --rm memo python run.py fitcheck
+#   docker compose run -d --name memo-fase-a memo bash scripts/run_all.sh A
+services:
+  memo:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        MEMO_COMMIT: ${MEMO_COMMIT:-HEAD}
+        WITH_LLAMACPP: ${WITH_LLAMACPP:-1}
+    image: memo-protocolo:latest
+    env_file: .env
+    ipc: host                       # o vLLM usa memória compartilhada
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${GPU_ID:-0}"]
+              capabilities: [gpu]
+    volumes:
+      - ${MODELS_HOST_DIR:-./models}:/models          # cerca de 70 GB de modelos
+      - ./data:/workspace/data
+      - ./results:/workspace/results
+      - ./logs:/workspace/logs
+      - ./configs:/workspace/configs                  # edite o YAML sem reconstruir a imagem
+    working_dir: /workspace

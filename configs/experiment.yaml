@@ -1,0 +1,193 @@
+# Configuração do experimento "O protocolo estruturado do MEMO depende da força do executivo?"
+# Todos os caminhos relativos são relativos à pasta deste projeto (codigo/).
+
+paths:
+  memo_repo: ~/MeMo                 # clone do repositório oficial (github.com/arunv3rma/MeMo)
+  models_dir: ~/models              # onde download_assets.py salva os modelos
+  raw_data_dir: data/raw            # arquivos de perguntas baixados
+  subsets_dir: data/subsets         # IDs das subamostras fixas
+  results_dir: results              # saídas brutas, julgadas e análises
+  logs_dir: logs                    # logs dos servidores
+
+seed: 20261127
+
+# ---------------------------------------------------------------------------
+# Benchmarks e modelos MEMORY (checkpoints Qwen2.5-1.5B publicados pelos autores)
+# ---------------------------------------------------------------------------
+benchmarks:
+  msq:
+    questions_file: data/raw/musique_questions_chunks_1000.jsonl
+    loader: msq
+    loader_arg: null
+    sample_size: 300               # subamostra estratificada por número de saltos
+    stratify_by: hop
+    memory_model: Glow-AI/QWEN2.5-1.5b_instruct-MSQ1000_step1-5_with_N_neg_batchsize256_best_epoch
+  nqa:
+    questions_file: data/raw/narrativeqa_valid_questions_chunks.jsonl
+    loader: nqa
+    loader_arg: 10                 # subconjunto de 10 documentos usado no artigo (293 perguntas)
+    sample_size: null              # usa todas
+    stratify_by: document_id
+    memory_model: Glow-AI/QWEN2.5-1.5b_instruct-NQA10_step1-5_batchsize512_best_epoch
+  bcp:
+    questions_file: data/raw/browsecomp_plus_questions.jsonl
+    loader: bcp
+    loader_arg: 300                # subconjunto de 300 perguntas usado no artigo
+    sample_size: null
+    stratify_by: null
+    memory_model: Glow-AI/QWEN2.5-1.5b_instruct-bcp300_step1-5_with_N_neg_batchsize512_best_epoch
+
+# ---------------------------------------------------------------------------
+# Executivos. "precision" escolhe qual checkpoint usar para TODOS os executivos
+# da regressão, para manter a precisão constante na faixa de tamanhos.
+#   int8 -> checkpoints oficiais GPTQ-Int8 da Qwen (decisão da proposta)
+#   awq  -> checkpoints oficiais AWQ (4 bits), alternativa se o 14B em 8 bits não couber
+# Rode `python run.py fitcheck` antes de tudo para saber o que cabe na RTX 3090.
+# ---------------------------------------------------------------------------
+precision: int8
+
+executives:
+  q1_5b:
+    params_b: 1.5
+    int8: Qwen/Qwen2.5-1.5B-Instruct-GPTQ-Int8
+    awq: Qwen/Qwen2.5-1.5B-Instruct-AWQ
+    lm_gpu_util: 0.55
+    in_regression: true
+  q3b:
+    params_b: 3.0
+    int8: Qwen/Qwen2.5-3B-Instruct-GPTQ-Int8
+    awq: Qwen/Qwen2.5-3B-Instruct-AWQ
+    lm_gpu_util: 0.60
+    in_regression: true
+  q7b:
+    params_b: 7.0
+    int8: Qwen/Qwen2.5-7B-Instruct-GPTQ-Int8
+    awq: Qwen/Qwen2.5-7B-Instruct-AWQ
+    lm_gpu_util: 0.70
+    in_regression: true
+  q14b:
+    params_b: 14.0
+    int8: Qwen/Qwen2.5-14B-Instruct-GPTQ-Int8
+    awq: Qwen/Qwen2.5-14B-Instruct-AWQ
+    lm_gpu_util: 0.80              # em int8 provavelmente não cabe com o MEMORY na GPU; em AWQ sobra espaço
+    kv_cache_dtype: fp8            # confirmar no fitcheck
+    in_regression: true
+  q32b:
+    params_b: 32.0
+    fixed_checkpoint: Qwen/Qwen2.5-32B-Instruct-AWQ   # sempre 4 bits, analisado à parte
+    lm_gpu_util: 0.93
+    kv_cache_dtype: fp8
+    memory_backend: llamacpp       # MEMORY na CPU: não há VRAM para os dois
+    in_regression: false
+  q7b_bf16:                        # só no piloto: mede o efeito da quantização
+    params_b: 7.0
+    fixed_checkpoint: Qwen/Qwen2.5-7B-Instruct
+    lm_gpu_util: 0.80
+    in_regression: false
+
+memory_server:
+  backend: vllm                    # vllm (GPU, padrão) ou llamacpp (CPU)
+  gpu_util: 0.16                   # fração da VRAM para o MEMORY quando na GPU
+  max_model_len: 4096              # prompts do MEMORY são curtos
+  llamacpp_binary: ~/llama.cpp/build/bin/llama-server
+  llamacpp_threads: 12
+  llamacpp_parallel: 8
+  gguf_dir: ~/models/gguf
+
+judge:
+  model: meta-llama/Llama-3.1-8B-Instruct   # família diferente dos executivos (requer aceitar a licença no HF)
+  backend: simple                  # simple (prompt próprio) ou deepeval (utilitário oficial)
+  gpu_util: 0.90
+  max_model_len: 8192
+  concurrency: 32
+
+servers:
+  host: 127.0.0.1
+  lm_port: 4325
+  sm_port: 4324
+  judge_port: 4326
+  startup_timeout_s: 900
+  vllm_extra_args: ["--disable-log-requests"]
+
+# ---------------------------------------------------------------------------
+# Protocolo: valores padrão dos scripts oficiais (eval_*_structured_multi_step.sh)
+# ---------------------------------------------------------------------------
+protocol:
+  max_new_tokens: 4096
+  min_generation_tokens: 256       # abaixo disso, a chamada conta como estouro de contexto
+  sm_max_new_tokens: 512
+  top_p: 0.95
+  json_mode: true                  # decodificação guiada para JSON no executivo (todas as variantes)
+  max_retries: 3                   # tentativas por pergunta, como no código oficial
+  single_turn:
+    lm_temperature: 1.1
+    sm_temperature: 0.7
+    final_temperature: 0.3
+  unstructured:
+    max_turns: 5
+    lm_temperature: 1.1
+    sm_temperature: 0.7
+    loop_temperature: 1.0
+    final_temperature: 0.3
+  structured:
+    max_entity_turns: 7
+    max_answer_turns: 8
+    dead_end_threshold: 3
+    lm_grounding_temperature: 0.4
+    sm_grounding_temperature: 0.1
+    lm_entity_temperature: 0.4
+    sm_entity_temperature: 0.1
+    lm_answer_temperature: 1.0
+    sm_answer_temperature: 0.3
+    lm_final_temperature: 0.3
+  closed_book:
+    final_temperature: 0.3
+
+concurrency:
+  questions: 8                     # perguntas processadas em paralelo
+  sm_requests: 16                  # chamadas simultâneas ao MEMORY
+
+variants: [P_null, P0, P1, P2, P3, P4]
+
+# ---------------------------------------------------------------------------
+# Etapas do experimento (seção Fases da proposta)
+# ---------------------------------------------------------------------------
+stages:
+  pilot:
+    root: pilot
+    executives: [q14b, q7b, q7b_bf16]
+    variants: [P0, P1, P4]
+    budgets: [32768]
+    benchmarks: [msq, nqa, bcp]
+    n_questions: 50
+    repeats: [0]
+  A:
+    executives: [q1_5b, q3b, q7b, q14b]
+    variants: [P_null, P0, P1, P2, P3, P4]
+    budgets: [32768]
+    benchmarks: [msq, nqa, bcp]
+    repeats: [0]
+  B:
+    executives: [q1_5b, q3b, q7b, q14b]
+    variants: [P1, P4]
+    budgets: [16384]
+    benchmarks: [msq, nqa, bcp]
+    repeats: [0]
+  extra32b:
+    executives: [q32b]
+    variants: [P_null, P0, P1, P2, P3, P4]
+    budgets: [16384]
+    benchmarks: [msq, nqa, bcp]
+    repeats: [0]
+  repeats:
+    executives: [q1_5b, q3b, q7b, q14b]
+    variants: [P1, P4]
+    budgets: [32768]
+    benchmarks: [msq]
+    repeats: [1, 2]                # a repetição 0 é a da Fase A
+
+analysis:
+  equivalence_margin_pp: 3.0
+  bootstrap_iterations: 5000
+  main_budget: 32768
+  short_budget: 16384
